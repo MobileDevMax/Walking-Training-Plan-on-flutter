@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(WalkingPlanApp());
+
+class WalkingPlanApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Walking Training Plan',
+      theme: ThemeData(
+        primarySwatch: Colors.green,
+      ),
+      home: TrainingPlanScreen(),
+    );
+  }
+}
+
+class TrainingSession {
+  final DateTime date;
+  final int durationMinutes;
+  final String notes;
+
+  TrainingSession({
+    required this.date,
+    required this.durationMinutes,
+    required this.notes,
+  });
+}
+
+class TrainingPlanScreen extends StatefulWidget {
+  @override
+  _TrainingPlanScreenState createState() => _TrainingPlanScreenState();
+}
+
+class _TrainingPlanScreenState extends State<TrainingPlanScreen> {
+  List<TrainingSession> _sessions = [];
+
+  final _formKey = GlobalKey<FormState>();
+  DateTime? _selectedDate;
+  final _durationController = TextEditingController();
+  final _notesController = TextEditingController();
+
+  void _addSession() {
+    if (_formKey.currentState!.validate() && _selectedDate != null) {
+      setState(() {
+        _sessions.add(
+          TrainingSession(
+            date: _selectedDate!,
+            durationMinutes: int.parse(_durationController.text),
+            notes: _notesController.text,
+          ),
+        );
+      });
+
+      _durationController.clear();
+      _notesController.clear();
+      _selectedDate = null;
+
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _showAddSessionDialog() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text('Add Walking Session'),
+          content: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _selectedDate == null
+                          ? 'Select Date'
+                          : _selectedDate!.toLocal().toString().split(' ')[0],
+                    ),
+                    trailing: Icon(Icons.calendar_today),
+                    onTap: () async {
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (date != null) {
+                        setState(() {
+                          _selectedDate = date;
+                        });
+                      }
+                    },
+                  ),
+                  TextFormField(
+                    controller: _durationController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: 'Duration (minutes)'),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Please enter duration';
+                      }
+                      final n = int.tryParse(value);
+                      if (n == null || n <= 0) {
+                        return 'Please enter a valid positive number';
+                      }
+                      return null;
+                    },
+                  ),
+                  TextFormField(
+                    controller: _notesController,
+                    decoration: InputDecoration(labelText: 'Notes (optional)'),
+                    maxLines: 2,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              child: Text('Cancel'),
+              onPressed: () {
+                setState(() {
+                  _selectedDate = null;
+                });
+                Navigator.of(context).pop();
+              },
+            ),
+            ElevatedButton(
+              child: Text('Add'),
+              onPressed: _addSession,
+            )
+          ],
+        );
+      },
+    );
+  }
+
+  void _removeSession(int index) {
+    setState(() {
+      _sessions.removeAt(index);
+    });
+  }
+
+  @override
+  void dispose() {
+    _durationController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Walking Training Plan'),
+      ),
+      body: _sessions.isEmpty
+          ? Center(
+              child: Text(
+                'No walking sessions added yet.\nTap + to add new session.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16),
+              ),
+            )
+          : ListView.builder(
+              itemCount: _sessions.length,
+              itemBuilder: (context, index) {
+                final session = _sessions[index];
+                return Card(
+                  margin: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: ListTile(
+                    title: Text(
+                      session.date.toLocal().toString().split(' ')[0],
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      'Duration: ${session.durationMinutes} min\n${session.notes}',
+                    ),
+                    isThreeLine: session.notes.isNotEmpty,
+                    trailing: IconButton(
+                      icon: Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => _removeSession(index),
+                    ),
+                  ),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showAddSessionDialog,
+        child: Icon(Icons.add),
+        tooltip: 'Add Walking Session',
+      ),
+    );
+  }
+}
